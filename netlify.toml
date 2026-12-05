@@ -1,0 +1,15 @@
+# Static site: no build step, publish the repository root.
+[build]
+  publish = "."
+
+# Content edited through /admin must show up immediately.
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+# Keep the CMS admin out of search engines.
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
