@@ -1,0 +1,107 @@
+import re,base64,json,io,datetime
+from PIL import Image
+SITE="https://aqsa-website.netlify.app"   # <- change to your final domain, then re-run
+NAME="AQSA Al Madeena Hypermarket"; SHORT="AQSA AL MADEENA H/M"
+ADDR="Al Rigga Metro Station, Exit 1, Dubai, United Arab Emirates"
+HOURS="Daily: 7:00 AM – 2:00 AM"
+LAT,LNG=25.2632478,55.3234552
+PLACE="https://www.google.com/maps/place/AQSA+AL+MADEEENA+HYPERMARKET/@25.2632526,55.3208803,17z/data=!3m1!4b1!4m6!3m5!1s0x3e5f5dd28a45fa1f:0xb93ece89b0561295!8m2!3d25.2632478!4d55.3234552!16s%2Fg%2F11rd5wj4y8"
+DIR=f"https://www.google.com/maps/dir/?api=1&destination={LAT},{LNG}"
+TODAY=datetime.date.today().isoformat()
+old=open('pkg/index.html',encoding='utf8').read()
+css=re.search(r'<style>(.*?)</style>',old,re.S).group(1)
+css=css.replace('nav a:hover,nav a.on{','nav a:hover,nav a.on,nav a[aria-current=page]{')
+css+='''
+[hidden]{display:none!important}
+.skip{position:absolute;left:-999px;top:0;background:#0f6b3a;color:#fff;padding:10px 16px;z-index:100}.skip:focus{left:8px;top:8px}
+address{font-style:normal}
+.crumbs{font-size:.85rem;color:var(--mut);margin-bottom:8px}.crumbs a{color:var(--g)}
+.map{width:100%;aspect-ratio:16/9;border:0;border-radius:20px;margin-top:24px;background:var(--soft)}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+'''
+open('pkg2/assets/style.css','w').write(css)
+b64=re.search(r'data:image/png;base64,([A-Za-z0-9+/=]+)',old).group(1)
+logo=Image.open(io.BytesIO(base64.b64decode(b64))).convert('RGB'); logo.save('pkg2/assets/logo.png',optimize=True)
+LW,LH=logo.size
+og=Image.new('RGB',(1200,630),'white'); l2=logo.copy(); l2.thumbnail((900,480)); og.paste(l2,((1200-l2.width)//2,(630-l2.height)//2)); og.save('pkg2/assets/og-image.png',optimize=True)
+src=Image.open('/mnt/user-data/uploads/AQSA_LOGO_FULL.jpg').convert('RGB'); bgc=src.getpixel((5,5))
+mark=src.crop((494,93,779,376)); mp=mark.load()
+for x in range(mark.width):
+    for y in range(mark.height): mp[x,y]=tuple(min(255,int(mp[x,y][i]*255/bgc[i])) for i in range(3))
+mark=mark.resize((180,180)); mark.save('pkg2/favicon.png'); mark.save('pkg2/apple-touch-icon.png'); mark.save('pkg2/favicon.ico',sizes=[(48,48),(32,32),(16,16)])
+PAGES=[("/","Home"),("/about/","About Us"),("/categories/","Categories"),("/promotions/","Promotions"),("/location/","Store Location"),("/contact/","Contact")]
+CATS=[("🥬","Fresh Fruits & Vegetables"),("🥛","Dairy & Eggs"),("🥖","Bakery"),("🥩","Meat & Poultry"),("🐟","Fish & Seafood"),("🍚","Rice, Grains & Pulses"),("🥫","Canned & Packaged Foods"),("🧂","Spices & Cooking Essentials"),("🥤","Beverages"),("🍫","Snacks & Confectionery"),("🧼","Household & Cleaning"),("🧴","Personal Care")]
+WHY=[("🛒","Convenient Shopping","Everything you need for the day, under one roof."),("🏠","Everyday Essentials","Daily groceries and household items for the whole family."),("📦","Wide Product Selection","A broad range of categories to choose from."),("🚇","Easy Store Access","Right at Al Rigga Metro Station, Exit 1.")]
+def cards(n=None): return "".join(f'<div class="card"><div class="ph">{e}</div><div class="in"><h3>{t.replace("&","&amp;")}</h3></div></div>' for e,t in CATS[:n])
+def store(): return f'''<div class="info"><div class="box"><h3>📍 <span data-f="name">{NAME}</span></h3><address data-f="address">{ADDR}</address><div class="hrs"><span>Opening hours</span><strong data-f="hours">{HOURS}</strong></div><div class="note">Please note: the store is not open 24 hours.</div><p><a class="btn g" data-dir target="_blank" rel="noopener" href="{DIR}">Get Directions</a> <a class="btn" style="color:var(--g)" target="_blank" rel="noopener" href="{PLACE}">View on Google Maps</a></p></div><div class="box"><h3>🚇 Getting here</h3><p>We are located at Al Rigga Metro Station, Exit 1 in Dubai – step out of the metro and you are at our door.</p></div></div>'''
+def promos(): return '<div id="promos"><div class="empty"><div class="ico">🏷️</div><h3>No current offers listed</h3><p>Please visit the store or check back soon for our latest promotions.</p></div></div>'
+def ld(obj): return '<script type="application/ld+json">'+json.dumps(obj,ensure_ascii=False)+'</script>'
+def head(title,desc,path,schema,noindex=False):
+    url=SITE+path
+    robots='<meta name="robots" content="noindex,follow">' if noindex else '<meta name="robots" content="index,follow,max-image-preview:large">'
+    return f'''<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{title}</title>
+<meta name="description" content="{desc}">
+{robots}
+<link rel="canonical" href="{url}">
+<meta name="theme-color" content="#0f6b3a">
+<meta property="og:type" content="website"><meta property="og:site_name" content="{NAME}"><meta property="og:locale" content="en_AE">
+<meta property="og:title" content="{title}"><meta property="og:description" content="{desc}"><meta property="og:url" content="{url}">
+<meta property="og:image" content="{SITE}/assets/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{title}"><meta name="twitter:description" content="{desc}"><meta name="twitter:image" content="{SITE}/assets/og-image.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/style.css">
+{ld(schema)}
+</head><body>
+<a class="skip" href="#main">Skip to content</a>'''
+def header(path):
+    nav="".join(f'<a href="{p}"'+(' aria-current="page"' if p==path else '')+f'>{t}</a>' for p,t in PAGES)
+    return f'''<header><div class="wrap bar"><a href="/" class="brand" aria-label="{NAME} home"><img src="/assets/logo.png" width="{round(LW/LH*64)}" height="64" alt="{NAME} logo"></a>
+<button class="burger" id="bg" aria-label="Menu" aria-expanded="false" aria-controls="nav">☰</button>
+<nav id="nav" aria-label="Main">{nav}</nav></div></header>
+<main id="main">'''
+def footer():
+    links="".join(f'<li><a href="{p}">{t}</a></li>' for p,t in PAGES)
+    return f'''</main>
+<footer><div class="wrap"><div class="fg"><div><h4>{SHORT}</h4><p>Your everyday shopping destination in Dubai.</p></div>
+<div><h4>Explore</h4><ul>{links}</ul></div>
+<div><h4>Visit</h4><address><ul><li data-f="address">{ADDR}</li><li data-f="hours">{HOURS}</li><li data-ph hidden><a href="#"></a></li><li data-em hidden><a href="#"></a></li></ul></address></div>
+<div><h4>Information</h4><ul id="social"></ul><ul><li><a href="/privacy/">Privacy Policy</a></li><li><a href="/terms/">Terms &amp; Conditions</a></li></ul></div></div>
+<div class="copy">© <span id="yr">{TODAY[:4]}</span> {NAME}. All rights reserved.</div></div></footer>
+<script src="/assets/app.js" defer></script>
+</body></html>'''
+def crumbs(t,path): return f'<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › {t}</nav>'
+def inner(path,h1,sub,body,title,desc,noindex=False):
+    t=dict(PAGES).get(path,h1)
+    schema={"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":SITE+"/"},{"@type":"ListItem","position":2,"name":t,"item":SITE+path}]}
+    return head(title,desc,path,schema,noindex)+header(path)+f'<div class="page-h"><div class="wrap">{crumbs(t,path)}<h1>{h1}</h1><p style="color:var(--mut);margin:0">{sub}</p></div></div>'+body+footer()
+def w(path,html):
+    import os; fp='pkg2'+path+('index.html' if path.endswith('/') else ''); os.makedirs(os.path.dirname(fp),exist_ok=True); open(fp,'w').write(html)
+store_schema={"@context":"https://schema.org","@type":"GroceryStore","@id":SITE+"/#store","name":NAME,"alternateName":SHORT,"url":SITE+"/","logo":SITE+"/assets/logo.png","image":SITE+"/assets/og-image.png",
+ "description":"Neighbourhood supermarket at Al Rigga Metro Station, Exit 1, Dubai, offering everyday groceries and household essentials.",
+ "address":{"@type":"PostalAddress","streetAddress":"Al Rigga Metro Station, Exit 1","addressLocality":"Dubai","addressCountry":"AE"},
+ "geo":{"@type":"GeoCoordinates","latitude":LAT,"longitude":LNG},"hasMap":PLACE,
+ "openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],"opens":"07:00","closes":"02:00"}]}
+site_schema={"@context":"https://schema.org","@type":"WebSite","name":NAME,"url":SITE+"/"}
+home=head(f"{NAME} | Supermarket at Al Rigga Metro Station, Dubai",f"{NAME} is a neighbourhood supermarket at Al Rigga Metro Station, Exit 1, Dubai. Open daily 7:00 AM – 2:00 AM. See categories and current offers.","/",{"@context":"https://schema.org","@graph":[store_schema,site_schema]})+header("/")+f'''<div class="hero"><div class="wrap"><div><span class="tag">📍 <span data-f="address">{ADDR}</span></span><h1>Your Everyday Shopping Destination</h1><p>Discover quality products, everyday essentials, fresh selections, and great value at {NAME}.</p><div class="cta"><a class="btn p" href="/categories/">Explore Categories</a><a class="btn o" href="/location/">Find Our Store</a></div></div><div class="logo-card"><img src="/assets/logo.png" width="{LW}" height="{LH}" alt="{NAME} logo – Al Rigga, Dubai" fetchpriority="high"></div></div></div>
+<section><div class="wrap"><span class="eyebrow">Current offers</span><h2>Promotional Highlights</h2>{promos()}</div></section>
+<section class="alt"><div class="wrap"><span class="eyebrow">Browse</span><h2>Product Categories</h2><div class="grid" data-cats="8">{cards(8)}</div><p><a class="btn g" href="/categories/">View all categories</a></p></div></section>
+<section><div class="wrap"><span class="eyebrow">Why us</span><h2>Why Shop With Us</h2><div class="grid">{"".join(f'<div class="box"><div class="ico">{a}</div><h3>{b}</h3><p style="color:var(--mut);margin:0">{c}</p></div>' for a,b,c in WHY)}</div></div></section>
+<section class="alt"><div class="wrap"><span class="eyebrow">Visit us</span><h2>Store Information</h2>{store()}</div></section>'''+footer()
+w('/index.html',home)
+w('/about/',inner("/about/","About Us","Your neighbourhood hypermarket in the heart of Dubai",f'<section><div class="wrap prose"><h2>Welcome to {NAME}</h2><p>{NAME} is a neighbourhood shopping destination at Al Rigga Metro Station, Exit 1, Dubai. We bring together everyday groceries, household essentials and a wide range of products in one convenient place.</p><h3>The shopping experience</h3><p>Our store is designed to make daily shopping simple and comfortable, so you can find what you need and get on with your day.</p><h3>Customer-focused</h3><p>Our customers are at the heart of everything we do. Opening hours: <span data-f="hours">{HOURS}</span>.</p></div></section><section class="alt"><div class="wrap"><h2>Find us</h2>{store()}</div></section>',f"About Us | {NAME}, Al Rigga, Dubai",f"Learn about {NAME}, a neighbourhood supermarket at Al Rigga Metro Station, Exit 1, Dubai. Everyday groceries and household essentials in one place."))
+w('/categories/',inner("/categories/","Product Categories","Explore what you can find in store",f'<section><div class="wrap"><div class="grid" data-cats="99">{cards()}</div><p style="color:var(--mut)">Product availability may vary in store.</p></div></section>',f"Product Categories | {NAME} Dubai","Browse product categories at AQSA Al Madeena Hypermarket in Al Rigga, Dubai: fresh produce, dairy, bakery, meat, grains, beverages, snacks and household essentials."))
+w('/promotions/',inner("/promotions/","Promotions & Offers","Only active, in-date offers are displayed",f'<section><div class="wrap">{promos()}</div></section>',f"Promotions & Offers | {NAME} Dubai","See the latest promotions and special offers at AQSA Al Madeena Hypermarket, Al Rigga Metro Station, Dubai."))
+w('/location/',inner("/location/","Store Location & Opening Hours","Visit us at Al Rigga Metro Station, Exit 1",f'<section><div class="wrap">{store()}<iframe class="map" title="Map showing {NAME} at Al Rigga Metro Station, Dubai" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q={LAT},{LNG}&z=17&output=embed"></iframe></div></section>',f"Store Location & Opening Hours | {NAME}","Find AQSA Al Madeena Hypermarket at Al Rigga Metro Station, Exit 1, Dubai. Open daily 7:00 AM – 2:00 AM. Get directions."))
+w('/contact/',inner("/contact/","Contact Us","We would be glad to hear from you",f'<section><div class="wrap info"><div class="box"><h3>Contact details</h3><address><p>📍 <span data-f="address">{ADDR}</span></p><p>🕒 <span data-f="hours">{HOURS}</span></p><p data-ph hidden>📞 <a href="#"></a></p><p data-em hidden>✉️ <a href="#"></a></p></address></div><div class="box"><h3>Visit the store</h3><p>We are a physical store – the easiest way to reach us is to drop in.</p><a class="btn g" data-dir target="_blank" rel="noopener" href="{DIR}">Get Directions</a></div></div></section>',f"Contact Us | {NAME}, Al Rigga, Dubai","Contact AQSA Al Madeena Hypermarket at Al Rigga Metro Station, Exit 1, Dubai. Opening hours daily 7:00 AM – 2:00 AM."))
+for p,t,x in [("/privacy/","Privacy Policy","privacy policy"),("/terms/","Terms & Conditions","terms and conditions")]:
+    w(p,inner(p,t,"Coming soon",f'<section><div class="wrap prose"><p>Our {x} will be published here soon.</p></div></section>',f"{t} | {NAME}",f"{t} of {NAME}.",True))
+w('/404.html',head("Page not found | "+NAME,"Page not found.","/404.html",site_schema,True)+header("")+'<section><div class="wrap prose"><h1>Page not found</h1><p>Sorry, we could not find that page.</p><p><a class="btn g" href="/">Back to home</a></p></div></section>'+footer())
+urls=[("/","1.0"),("/about/","0.7"),("/categories/","0.8"),("/promotions/","0.8"),("/location/","0.9"),("/contact/","0.6")]
+open('pkg2/sitemap.xml','w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"".join(f'<url><loc>{SITE}{u}</loc><lastmod>{TODAY}</lastmod><priority>{p}</priority></url>\n' for u,p in urls)+'</urlset>\n')
+open('pkg2/robots.txt','w').write(f"User-agent: *\nAllow: /\nDisallow: /admin/\n\nSitemap: {SITE}/sitemap.xml\n")
+open('pkg2/_headers','w').write("/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: SAMEORIGIN\n/assets/*\n  Cache-Control: public, max-age=86400\n/data/*\n  Cache-Control: no-cache\n")
